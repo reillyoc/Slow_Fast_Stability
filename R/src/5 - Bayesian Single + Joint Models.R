@@ -472,7 +472,7 @@ gg_cv_realm
 gg_cv_groupings <- plot_grid(gg_cv_means, gg_cv_realm)
 gg_cv_groupings
 
-ggsave("../Slow_Fast_Stability/R/Figures/Figure S2 - Predicted CV2 Across Groupings & Environmental Realms.jpeg", plot = gg_cv_groupings, width = 10, height = 6)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure S2 - Predicted CV2 Across Groupings & Environmental Realms.jpeg", plot = gg_cv_groupings, width = 10, height = 6)
 
 
 ##### Model for CV ~ BS + Rmax #####
@@ -728,7 +728,6 @@ gg_epred_fs_cv <- plot_grid(gg_epred_bs_pc1, gg_linpred_bs_pc1_cv, nrow = 2, ali
 gg_epred_fs_cv
 
 # ggsave("../Slow_Fast_Stability/R/Figures/Figure 2 - Predicted Rmax & CV ~ BS + PC1.jpeg", plot = gg_epred_fs_cv, width = 8, height = 8)
-
 
 ##### Joint model between CV ~ rmax & rmax ~ bs + PC1 #####
 df_rmax_fs_lpi <- merge(df_rmax_fs, df_lpi_mbs, by = c("GBIF_ID")) %>%
