@@ -3,7 +3,7 @@
 #Author(s): Reilly O'Connor
 #Version: 2024-06-11
 
-#Pkgs
+#Pkgs 
 library(tidyverse)
 library(RColorBrewer)
 library(Hmisc)
@@ -24,7 +24,7 @@ library(loo)
 library(performance)
 library(emmeans)
 
-source("../Slow_Fast_IS_Stability/R/src/0 - Functions.R")
+source("../Slow_Fast_Stability/R/src/0 - Functions.R")
 
 #Set BRMS cmdstanr
 options(brms.backend = "cmdstanr")
@@ -34,11 +34,11 @@ set.seed(27)
 
 #load all data
 #Mammal Phylogeny from Beccari et al 2024
-df_tree <- readRDS("../Slow_Fast_IS_Stability/R/Data/PhilogenyReady.rds")
+df_tree <- readRDS("../Slow_Fast_Stability/R/Data/PhilogenyReady.rds")
 
 #Living Planet Index CV Calculations
-df_lpi <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/lpi mammal population cv detrended resolved taxonomy.csv", header = T)
-# df_lpi <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/lpi mammal population cv detrended resolved taxonomy lifespan windows.csv", header = T)
+df_lpi <- read.csv("../Slow_Fast_Stability/R/Outputs/lpi mammal population cv detrended resolved taxonomy.csv", header = T)
+# df_lpi <- read.csv("../Slow_Fast_Stability/R/Outputs/lpi mammal population cv detrended resolved taxonomy lifespan windows.csv", header = T)
 
 unique(df_lpi$ID)
 unique(df_lpi$Binomial)
@@ -47,21 +47,21 @@ unique(df_lpi$Binomial)
 df_lpi_sp <- df_lpi %>%
   distinct(Binomial, GBIF_ID)
 
-df_mammal_groups <- read.csv("../Slow_Fast_IS_Stability/R/Data/Suggested Mammal Groups.csv", header = T)
+df_mammal_groups <- read.csv("../Slow_Fast_Stability/R/Data/Suggested Mammal Groups.csv", header = T)
 
 unique(df_mammal_groups$Order)
 unique(df_mammal_groups$Family)
 
 #Body Size Data for CV - See Mean Body Size Calculation.R Script
-df_body_mass <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/mean species body size.csv")
+df_body_mass <- read.csv("../Slow_Fast_Stability/R/Outputs/mean species body size.csv")
 
 #Hatton Data
-df_metab <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/slow_fast_metabolism resolved taxonomy.csv", header = T)
-df_growth <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/slow_fast_growth resolved taxonomy.csv", header = T)
-df_growth_count <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/slow_fast_growth resolved taxonomy - count method.csv", header = T)
+df_metab <- read.csv("../Slow_Fast_Stability/R/Outputs/slow_fast_metabolism resolved taxonomy.csv", header = T)
+df_growth <- read.csv("../Slow_Fast_Stability/R/Outputs/slow_fast_growth resolved taxonomy.csv", header = T)
+df_growth_count <- read.csv("../Slow_Fast_Stability/R/Outputs/slow_fast_growth resolved taxonomy - count method.csv", header = T)
 
 #Beccari et al 2024
-df_mammal_fs <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/Beccari Fast-Slow resolved taxonomy.csv", header = T)
+df_mammal_fs <- read.csv("../Slow_Fast_Stability/R/Outputs/Beccari Fast-Slow resolved taxonomy.csv", header = T)
 
 ##### Code #####
 ##### Relationship between rmax ~ Body Size + PC1 #####
@@ -133,7 +133,7 @@ brms_rmax_null <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_rmax_null",
+  file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_null",
   file_refit = "on_change"
 )
 
@@ -152,7 +152,7 @@ brms_rmax_bs <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_rmax_bs", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_bs", 
   file_refit = "on_change"
 )
 
@@ -171,7 +171,7 @@ brms_rmax_bs_pc1 <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_rmax_bs_pc1", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_bs_pc1", 
   file_refit = "on_change"
 )
 
@@ -190,7 +190,7 @@ brms_rmax_bs_pc1_realm <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_rmax_bs_pc1_realm", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_bs_pc1_realm", 
   file_refit = "on_change"
 )
 
@@ -281,7 +281,7 @@ gg_epred_pc1
 gg_epred_bs_pc1 <- plot_grid(gg_epred_bs, gg_epred_pc1, nrow = 1, align = 'hv', labels = c("a", "b"))
 gg_epred_bs_pc1
 
-# ggsave("../Slow_Fast_IS_Stability/R/Figures/Figure 1 - Bayesian Rmax - Body Size.jpeg", plot = gg_epred_bs_pc1, width = 8, height = 4)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure 1 - Bayesian Rmax - Body Size.jpeg", plot = gg_epred_bs_pc1, width = 8, height = 4)
 
 ###### Extract Posteriors for use as Priors in CV ~ rmax Models later ######
 post_fixef_bspc <- data.frame(fixef(brms_rmax_bs_pc1))
@@ -387,7 +387,7 @@ brms_k_cv_group <- brm(
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_k_cv_group", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_k_cv_group", 
   file_refit = "on_change"
 )
 
@@ -423,7 +423,7 @@ gg_cv_means <- ggplot(emm_draws, aes(x = .value, y = Group, fill = Group)) +
 
 gg_cv_means
 
-# ggsave("../Slow_Fast_IS_Stability/R/Figures/Figure SX - Predicted CV Across Groups.jpeg", plot = gg_cv_means, width = 6, height = 6)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure SX - Predicted CV Across Groups.jpeg", plot = gg_cv_means, width = 6, height = 6)
 
 ##### Figure S2b - Environmental Realm Mammal Variability #####
 realm_order <- c("T", "F", "W", "SA")
@@ -467,12 +467,12 @@ gg_cv_realm <- ggplot(
 
 gg_cv_realm
 
-# ggsave("../Slow_Fast_IS_Stability/R/Figures/Figure S2b - Predicted CV2 Across Environmental Realms.jpeg", plot = gg_cv_realm, width = 6, height = 4.5)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure S2b - Predicted CV2 Across Environmental Realms.jpeg", plot = gg_cv_realm, width = 6, height = 4.5)
 
 gg_cv_groupings <- plot_grid(gg_cv_means, gg_cv_realm)
 gg_cv_groupings
 
-ggsave("../Slow_Fast_IS_Stability/R/Figures/Figure S2 - Predicted CV2 Across Groupings & Environmental Realms.jpeg", plot = gg_cv_groupings, width = 10, height = 6)
+ggsave("../Slow_Fast_Stability/R/Figures/Figure S2 - Predicted CV2 Across Groupings & Environmental Realms.jpeg", plot = gg_cv_groupings, width = 10, height = 6)
 
 
 ##### Model for CV ~ BS + Rmax #####
@@ -525,7 +525,7 @@ brms_kcv_null <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_kcv_null", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_null", 
   file_refit = "on_change"
 )
 
@@ -547,7 +547,7 @@ brms_kcv_bs <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_kcv_bs", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_bs", 
   file_refit = "on_change"
 )
 
@@ -569,7 +569,7 @@ brms_kcv_bs_pc1 <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_kcv_bs_pc1", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_bs_pc1", 
   file_refit = "on_change"
 )
 
@@ -591,7 +591,7 @@ brms_kcv_bs_pc1_realm <- brm(
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
   seed = 27,
-  file = "../Slow_Fast_IS_Stability/R/Outputs/brms_kcv_bs_pc1_realm", 
+  file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_bs_pc1_realm", 
   file_refit = "on_change"
 )
 
@@ -727,7 +727,7 @@ gg_linpred_bs_pc1_cv
 gg_epred_fs_cv <- plot_grid(gg_epred_bs_pc1, gg_linpred_bs_pc1_cv, nrow = 2, align = "hv")
 gg_epred_fs_cv
 
-# ggsave("../Slow_Fast_IS_Stability/R/Figures/Figure 2 - Predicted Rmax & CV ~ BS + PC1.jpeg", plot = gg_epred_fs_cv, width = 8, height = 8)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure 2 - Predicted Rmax & CV ~ BS + PC1.jpeg", plot = gg_epred_fs_cv, width = 8, height = 8)
 
 
 ##### Joint model between CV ~ rmax & rmax ~ bs + PC1 #####
@@ -1019,7 +1019,7 @@ gg_rmax_cv <- ggplot(linpred_pc1_cv, aes(x = log_rmax, y = .linpred)) +
 
 gg_rmax_cv
 
-# ggsave("../Slow_Fast_IS_Stability/R/Figures/Figure 3 - Bayesian CV - Rmax.jpeg", plot = gg_rmax_cv, width = 5, height = 5)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure 3 - Bayesian CV - Rmax.jpeg", plot = gg_rmax_cv, width = 5, height = 5)
 
 
 ##### Supplement Models ######

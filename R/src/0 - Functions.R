@@ -1,4 +1,4 @@
-# Description
+# Functions...
 
 # Author(s): Reilly O'Connor
 # Version: 2025-12-08
@@ -6,7 +6,7 @@
 # Load Pkgs
 library(tidyverse)
 
-#Function to find longest continuous section of TS
+#Function to find longest continuous section of ze Time series - TS
 find_longest_continuous <- function(sub_df) {
   sub_df <- sub_df %>% arrange(Year)
   sub_df$diff <- c(1, diff(sub_df$Year))

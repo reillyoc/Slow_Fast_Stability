@@ -17,10 +17,10 @@ library(urca)
 library(wql)
 library(trend)
 
-source("../Slow_Fast_IS_Stability/R/src/0 - Functions.R")
+source("../Slow_Fast_Stability/R/src/0 - Functions.R")
 
 #load data
-df_lpi <- read.csv("../Slow_Fast_IS_Stability/R/Data/Living Planet Index/LPD2022_public/LPD2022_public.csv", header = T)
+df_lpi <- read.csv("../Slow_Fast_Stability/R/Data/Living Planet Index/LPD2022_public/LPD2022_public.csv", header = T)
 
 ##### Code #####
 ##### Organize Data and Subset for Mammals #####
@@ -214,20 +214,20 @@ df_lpi_ts_vis <- df_lpi_ts_vis %>% arrange(ID, Year)
 
 main_ids <- unique(df_lpi_ts_vis$ID)
 
-for (id in main_ids) {
-  #Filter the data for the current ID
-  id_data <- subset(df_lpi_ts_vis, ID == id)
-  Common_name <- unique(id_data$Common_name)
-  Trend <- unique(id_data$DetrendNeeded_mk)
-  
-  #Plotting the data
-  plot(id_data$Year, id_data$Value, main = paste("Time Series for ID:", id, "-", Common_name, "-", Trend), 
-       xlab = "Year", ylab = "Value", pch = 19, col = "blue")
-  lines(id_data$Year, id_data$Value, col = "black", type = "l")
-  
-  print(unique(id_data$Binomial))
-  readline(prompt = "Press [Enter] to continue")
-}
+# for (id in main_ids) {
+#   #Filter the data for the current ID
+#   id_data <- subset(df_lpi_ts_vis, ID == id)
+#   Common_name <- unique(id_data$Common_name)
+#   Trend <- unique(id_data$DetrendNeeded_mk)
+#   
+#   #Plotting the data
+#   plot(id_data$Year, id_data$Value, main = paste("Time Series for ID:", id, "-", Common_name, "-", Trend), 
+#        xlab = "Year", ylab = "Value", pch = 19, col = "blue")
+#   lines(id_data$Year, id_data$Value, col = "black", type = "l")
+#   
+#   print(unique(id_data$Binomial))
+#   readline(prompt = "Press [Enter] to continue")
+# }
 
 df_lpi_ts_ids <- merge(df_lpi_final_sp, results, by = "ID")
 
@@ -316,20 +316,20 @@ for(id in main_ids) {
 #Visually inspect all data...
 main_ids <- unique(detrend_results$ID)
 
-for (id in main_ids) {
-  #Filter the data for the current ID
-  id_data <- subset(detrend_results, ID == id)
-  Common_name <- unique(id_data$Common_name)
-  Trend <- unique(id_data$DetrendNeeded_mk)
-  
-  #Plotting the data
-  plot(id_data$Year, id_data$Value, main = paste("Time Series for ID:", id, "-", Common_name, "-", Trend), 
-       xlab = "Year", ylab = "Value", pch = 19, col = "blue")
-  lines(id_data$Year, id_data$Value, col = "black", type = "l")
-  
-  print(unique(id_data$Binomial))
-  readline(prompt = "Press [Enter] to continue")
-}
+# for (id in main_ids) {
+#   #Filter the data for the current ID
+#   id_data <- subset(detrend_results, ID == id)
+#   Common_name <- unique(id_data$Common_name)
+#   Trend <- unique(id_data$DetrendNeeded_mk)
+#   
+#   #Plotting the data
+#   plot(id_data$Year, id_data$Value, main = paste("Time Series for ID:", id, "-", Common_name, "-", Trend), 
+#        xlab = "Year", ylab = "Value", pch = 19, col = "blue")
+#   lines(id_data$Year, id_data$Value, col = "black", type = "l")
+#   
+#   print(unique(id_data$Binomial))
+#   readline(prompt = "Press [Enter] to continue")
+# }
 
 #Data to remove after secondary visual inspection after detrending
 df_lpi_ts_detrend_rm <- df_lpi_ts_detrend %>%
@@ -350,4 +350,4 @@ df_lpi_detrended_notrend <- rbind(df_lpi_notrend, df_lpi_detrended)
 unique(df_lpi_detrended_notrend$ID)
 unique(df_lpi_detrended_notrend$Binomial)
 
-write.csv(df_lpi_detrended_notrend, "../Slow_Fast_IS_Stability/R/Outputs/TS_lpi_detrended.csv")
+write.csv(df_lpi_detrended_notrend, "../Slow_Fast_Stability/R/Outputs/TS_lpi_detrended.csv")

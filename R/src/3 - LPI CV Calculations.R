@@ -16,11 +16,11 @@ library(urca)
 library(wql)
 library(trend)
 
-source("../Slow_Fast_IS_Stability/R/src/0 - Functions.R")
+source("../Slow_Fast_Stability/R/src/0 - Functions.R")
 
 #load data
 #All TS without trends + detrended
-df_lpi <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/TS_lpi_detrended resolved taxonomy.csv", header = T)
+df_lpi <- read.csv("../Slow_Fast_Stability/R/Outputs/TS_lpi_detrended resolved taxonomy.csv", header = T)
 
 ##### CV Calculation #####
 #Option
@@ -82,66 +82,29 @@ df_lpi_cv_window_count <- df_lpi_cv_wind %>%
   group_by(cv_window) %>%
   reframe(count = n())
 
-summary(lm(data = df_lpi_cv_mean, mean_k_cv ~ mean_cv))
 
-ggplot(df_lpi_cv_mean, aes(y = (mean_k_cv), x = mean_cv)) +
-  geom_abline(linetype = "dashed") +
-  #geom_line(alpha = 0.1) +
-  geom_point(alpha = 0.5, shape = 21, color = "black") +
-  ylim(0.1, 0.9) +
-  xlim(0.1, 0.9) +
-  geom_smooth(method = "lm")
-
-ggplot(df_lpi_cv_wind, aes(y = (k_cv_value), x = as.factor(cv_window), fill = ID, group = ID)) +
-  geom_line(alpha = 0.1) +
-  geom_point(alpha = 0.5, shape = 21, color = "black") +
-  geom_line(data = df_lpi_cv_mean, aes(y = (mean_p_cv), x = as.factor(cv_window), fill = NA, group = NA)) +
-  geom_point(data = df_lpi_cv_mean, aes(y = (mean_p_cv), x = as.factor(cv_window), fill = NA, group = NA), shape = 21, size = 5, fill = "aliceblue", color = "black") +
-  theme_classic() +
-  #ylim(0,3) +
-  #scale_y_log10(limits = c(0.001, 10)) +
-  ylab("Population Varaibility (CV - log 10)") +
-  xlab("Timing Window Size (Years)") +
-  theme(axis.line = element_line(linetype = "solid"),
-      axis.ticks = element_line(linetype = "solid"),
-      panel.background = element_rect(fill = NA),
-      legend.key = element_rect(fill = NA),
-      legend.background = element_rect(fill = NA),
-      legend.position = "none",
-      axis.text.x = element_text(size = 8),
-      axis.text.y = element_text(size = 14),
-      axis.title.y =element_text(size = 14), 
-      axis.title.x = element_text(size = 8), 
-      text = element_text(family = "Arial"))
-
-ggplot(df_lpi_cv_mean, aes(y = (mean_k_cv), x = as.numeric(cv_window))) +
-  geom_line(alpha = 0.25) +
-  geom_point(alpha = 0.5) +
-  theme_classic() +
-  theme(legend.position = "none") +
-  geom_errorbar(aes(ymin = mean_k_cv - se_k_cv, ymax = mean_k_cv + se_k_cv), width = 0.2)
 
 #Visually inspect all data...
-main_ids <- unique(df_lpi_cv_wind$ID)
-hist(qlogis(df_lpi_cv_wind$p_cv_value))
-
-for (id in main_ids) {
-
-  df_id <- df_lpi_cv_wind %>% filter(ID == id)
-  
-  gg_id <- ggplot(df_id, aes(y = (p_cv_value), x = as.numeric(cv_window), group = ID)) +
-    geom_point(alpha = 0.5) +
-    geom_line(alpha = 0.25) +
-    theme_classic() +
-    theme(legend.position = "none") +
-    #scale_y_log10(limits = c(0.001, 10)) +
-    ylim(0, 1) +
-    xlim(0, 25)
-  
-  print(gg_id)
-  print(unique(df_id$ID))
-  readline(prompt = "Press [Enter] to continue")
-}
+# main_ids <- unique(df_lpi_cv_wind$ID)
+# hist(qlogis(df_lpi_cv_wind$p_cv_value))
+# 
+# for (id in main_ids) {
+# 
+#   df_id <- df_lpi_cv_wind %>% filter(ID == id)
+#   
+#   gg_id <- ggplot(df_id, aes(y = (p_cv_value), x = as.numeric(cv_window), group = ID)) +
+#     geom_point(alpha = 0.5) +
+#     geom_line(alpha = 0.25) +
+#     theme_classic() +
+#     theme(legend.position = "none") +
+#     #scale_y_log10(limits = c(0.001, 10)) +
+#     ylim(0, 1) +
+#     xlim(0, 25)
+#   
+#   print(gg_id)
+#   print(unique(df_id$ID))
+#   readline(prompt = "Press [Enter] to continue")
+# }
 
 
 df_lpi_info <- df_lpi %>% dplyr::select(-X, -X.1, -Year, -Value)
@@ -149,12 +112,11 @@ df_lpi_info_unique <- as.data.frame(unique(df_lpi_info))
 
 df_lpi_cv_fin <- merge(df_lpi_cv, df_lpi_info_unique, by = "ID")
 
-write.csv(df_lpi_cv_fin, "../Slow_Fast_IS_Stability/R/Outputs/lpi mammal population cv detrended resolved taxonomy.csv")
-
+write.csv(df_lpi_cv_fin, "../Slow_Fast_Stability/R/Outputs/lpi mammal population cv detrended resolved taxonomy.csv")
 
 ##### Estimate CV based on Generation Length (Age of Maturity) ##### 
 #Beccari et al 2024
-df_mammal_long <- read.csv("../Slow_Fast_IS_Stability/R/Outputs/Amniote database resolved taxonomy.csv", header = T)
+df_mammal_long <- read.csv("../Slow_Fast_Stability/R/Outputs/Amniote database resolved taxonomy.csv", header = T)
 
 df_mammal_fs_sub <- df_mammal_long %>% 
   dplyr::select(GBIF_ID, Species, female_maturity_d) %>%
@@ -257,24 +219,7 @@ for (id in main_ids) {
   }
 }
 
-ggplot(df_lpi_cv_lifespan, aes(y = cv_value, x = as.factor(cv_window))) +
-  geom_boxplot() +
-  theme_classic()
-
-ggplot(df_lpi_cv_lifespan, aes(y = k_cv_value, x = as.factor(cv_window))) +
-  geom_boxplot() +
-  theme_classic()
-
 df_lpi_cv_lifespan_t <- df_lpi_cv_lifespan %>% filter(! (full_length == "TRUE"))
-
-ggplot(df_lpi_cv_lifespan_t, aes(y = cv_value, x = as.factor(cv_window))) +
-  geom_boxplot() +
-  theme_classic()
-
-ggplot(df_lpi_cv_lifespan_t, aes(y = k_cv_value, x = as.factor(cv_window))) +
-  geom_boxplot() +
-  theme_classic()
-
 
 df_lpi_cv_lifespan_fin <- merge(df_lpi_cv_lifespan, df_lpi_info_unique, by = "ID")
 unique(df_lpi_cv_lifespan_fin$ID)
@@ -284,4 +229,4 @@ df_lpi_cv_lifespan_t_fin <- merge(df_lpi_cv_lifespan_t, df_lpi_info_unique, by =
 unique(df_lpi_cv_lifespan_t_fin$ID)
 unique(df_lpi_cv_lifespan_t_fin$Binomial)
 
-# write.csv(df_lpi_cv_lifespan_t_fin, "../R/Data/lpi mammal population cv detrended resolved taxonomy lifespan windows.csv")
+# write.csv(df_lpi_cv_lifespan_t_fin, "../Slow_Fast_Stability/R/Data/lpi mammal population cv detrended resolved taxonomy lifespan windows.csv")
