@@ -43,9 +43,11 @@ R scripts are numbered 1-8 in the order that they should be run. All data files 
 
 (5) Main analysis of Stability (CV2) against body size, life history traits (PC1), and residual basal metabolic rate using brms
 
-(6) Functional Response Supplementary Analysis from Coblentz et al. (2025)
+(6) Functional Response Supplementary Analysis following Coblentz et al. 2025 assumptions
 
 (7) Plotting theoretical results of Julia C-R simulations
+
+(8) Recreate PCA Life History Space from Beccari et al. 2024
 
 sessionInfo()
 R version 4.6.1 (2026-06-24)
