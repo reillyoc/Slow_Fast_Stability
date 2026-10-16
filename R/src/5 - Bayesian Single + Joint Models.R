@@ -371,8 +371,8 @@ df_mammal_cv_bs_fs_w %>%
   group_by(realm) %>%
   unique()
 
-###### Model for mean differences between mammal groupings ######
-priors_anova <- c(
+###### Model for mean differences between mammal groupings and realm ######
+priors_grp_rlm <- c(
   set_prior("normal(0, 3)", class = "b"),
   set_prior("normal(0, 3)", class = "Intercept"),
   set_prior("exponential(1)", class = "phi")
@@ -381,7 +381,7 @@ priors_anova <- c(
 brms_k_cv_group <- brm(
   formula = mean_k_cv ~ Group,
   data = df_mammal_cv_bs_fs_w,
-  prior = priors_anova,
+  prior = priors_grp_rlm,
   family = Beta(link = "logit"),
   chains = 4, cores = 4,
   warmup = 2000, iter = 4000,
@@ -399,7 +399,28 @@ bayes_R2(brms_k_cv_group, probs = c(0.055, 0.945))
 summary(brms_k_cv_group, prob = 0.89)
 plot(brms_k_cv_group)
 
-##### Figure S2a - EMammal Groups Variability #####
+brms_k_cv_realm <- brm(
+  formula = mean_k_cv ~ realm,
+  data = df_mammal_cv_bs_fs_w,
+  prior = priors_grp_rlm,
+  family = Beta(link = "logit"),
+  chains = 4, cores = 4,
+  warmup = 2000, iter = 4000,
+  control = list(adapt_delta = 0.99),
+  seed = 27,
+  file = "../Slow_Fast_Stability/R/Outputs/brms_k_cv_realm", 
+  file_refit = "on_change"
+)
+
+loo_bs_cv_realm <- brms::loo(brms_k_cv_realm)
+loo_bs_cv_realm
+
+pp_check(brms_k_cv_realm, ndraws = 100)
+bayes_R2(brms_k_cv_realm, probs = c(0.055, 0.945))
+summary(brms_k_cv_realm, prob = 0.89)
+plot(brms_k_cv_realm)
+
+##### Figure S2a - Mammal Groups Variability #####
 #Look at mean differences
 #Regrid to resonse scale
 emm_resp <- emmeans(brms_k_cv_group, ~ Group, type = "response") %>%
@@ -435,7 +456,7 @@ realm_labels <- c(
 )
 
 emm_realm_cv <- emmeans(
-  brms_kcv_bs_pc1_realm,
+  brms_k_cv_realm,
   ~ realm,
   re_formula = NA
 ) %>%
@@ -787,6 +808,7 @@ priors_updated <- c(
   
   #Priors for k_cv model, no prior information, weakly informative priors
   set_prior("normal(0, 1)", class = "b", resp = "meankcv"),
+  # set_prior("normal(0, 1)", class = "Intercept", resp = "meankcv"),
   set_prior("student_t(3, 0, 10)", class = "sd", group = "phylo", resp = "meankcv"),
   set_prior("exponential(1)", class = "phi", resp = "meankcv")
   # set_prior("student_t(3, 0, 10)",    class = "sigma", resp = "logitkcv")
@@ -912,9 +934,7 @@ bayes_R2(fit_joint_rmax, resp = "meankcv", probs = c(0.055, 0.945))
 summary(fit_joint_rmax, prob = 0.89)
 plot(fit_joint_rmax)
 
-
 summary(fit_joint_rmax_rpc_bs, prob = 0.89)
-
 
 #Estimates of body size unscaled
 draws <- as_draws_df(fit_joint_rmax) %>%
@@ -974,7 +994,7 @@ df_median_cis <- rbind(rmax_median_ci, bs_median_ci, pc1_median_ci)
 
 gg_median_cis_rmaxbspc <- ggplot(df_median_cis, aes(x = median, y = pred)) +
   geom_vline(xintercept = 0, linetype = "dashed", alpha = 0.3) +
-  geom_errorbarh(aes(xmin = lower, xmax = upper), height = 0) +
+  geom_errorbar(aes(xmin = lower, xmax = upper), width = 0) +
   geom_point(shape = 21, stroke = 0.5, fill = "aliceblue", color = "black", size = 3) +
   scale_x_continuous(limits = c(-1.3, 1.3), breaks = scales::pretty_breaks()) +
   labs(x = "Direct or Indirect Effect on CV", 
@@ -983,7 +1003,7 @@ gg_median_cis_rmaxbspc <- ggplot(df_median_cis, aes(x = median, y = pred)) +
 
 gg_median_cis_rmaxbspc
 
-# ggsave("../R/Figures/Figure 3 - Bayesian CV - Rmax, BS, PC1 - Median CIs.jpeg", plot = gg_median_cis_rmaxbspc, width = 5, height = 4)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure 3 - Bayesian CV - Rmax, BS, PC1 - Median CIs.jpeg", plot = gg_median_cis_rmaxbspc, width = 5, height = 4)
 
 df_pred_pc1 <- tibble(
   log_mean_body_mass = mean(df_rmax_fs_lpi_sub_w$sc_log_mean_body_mass, na.rm = TRUE),
@@ -1012,7 +1032,7 @@ gg_rmax_cv <- ggplot(linpred_pc1_cv, aes(x = log_rmax, y = .linpred)) +
                   color = "blue3", fill = "grey") +
   labs(x = "Growth Potential (log(rmax))", y = "Predicted CV") +
   theme_classic(base_size = 14) +
-  scale_y_continuous(limits = c(-4.0, 1.8), breaks = scales::pretty_breaks()) +
+  scale_y_continuous(limits = c(-4.05, 1.85), breaks = scales::pretty_breaks()) +
   scale_x_continuous(breaks = scales::pretty_breaks()) +
   theme(legend.position = "none")
 
@@ -1022,7 +1042,10 @@ gg_rmax_cv
 
 
 ##### Supplement Models ######
-###### Relationship between rmax ~ Body Size + PC1 - Count Method Data Only  ######
+#Important to note that in this section you need to be aware of which data frame is being used to fit the model, as I kept switching them around and no longer have the patience to rewrite everything...
+#Also some of these dataframes are made above and to explore different window lengths or use the alternative generation-time window sizes to estimate variability will require adjusting previous filters or loaded .csvs... 
+
+###### Relationship between rmax ~ Body Size + PC1 - Count Method Data Only  ###### bu
 #Line up Species names with Phylogeny for rmax, PC1 data frame
 df_rmax_fs <- merge(df_mammal_fs, df_growth_count, by = c("GBIF_ID")) %>%
   dplyr::select(- X.x, -X.1, -X.y, - Species.y, - Binomial, Binomial = Species.x)
@@ -1328,6 +1351,7 @@ df_rmax_fs_cv_metab <- merge(df_metab, df_lpi_fs, by = c("GBIF_ID")) %>%
   mutate(log_cv = log10(cv_value),
          # logit_p_cv = qlogis(p_cv_value),
          logit_k_cv = qlogis(k_cv_value)) %>%
+  filter(cv_window == 5) %>%
   group_by(Binomial.y, GBIF_ID) %>%
   summarise(Mass_g = mean(Mass_g),
             PC1 = mean(PC1),
@@ -1411,12 +1435,11 @@ bayes_R2(brms_k_cv_bs_met, probs = c(0.055, 0.945))
 summary(brms_k_cv_bs_met, prob = 0.89)
 plot(brms_k_cv_bs_met)
 
-
 #Estimates of body size unscaled
 draws <- as_draws_df(brms_k_cv_bs_met) %>%
   mutate(
     beta_x  = b_sc_log_mean_body_mass / sd(df_mammal_cv_bs_fs_w$log_mean_body_mass),
-    alpha_x = b_Intercept - b_sc_log_mean_body_mass * mean(df_mammal_cv_bs_fs_w$log_mean_body_mass) / sd(df_mammal_cv_bs_fs_w$log_mean_body_mass)
+    alpha_x = b_Intercept - b_sc_log_mean_body_mass * mean(df_mammal_cv_bs_fs_w$log_mean_body_mass) / sd(df_rmax_fs_cv_metab$log_mean_body_mass)
   )
 
 draws %>% 
@@ -1428,11 +1451,12 @@ draws %>%
 
 #Prediction df
 df_pred_bs_cv <- tibble(
-  sc_log_mean_body_mass = seq(min(df_mammal_cv_bs_fs_w$sc_log_mean_body_mass),
-                              max(df_mammal_cv_bs_fs_w$sc_log_mean_body_mass), length.out = 100),
-  PC1 = mean(df_mammal_cv_bs_fs_w$PC1),
-  log_mean_body_mass = seq(min(df_mammal_cv_bs_fs_w$log_mean_body_mass),
-                           max(df_mammal_cv_bs_fs_w$log_mean_body_mass), length.out = 100)
+  sc_log_mean_body_mass = seq(min(df_rmax_fs_cv_metab$sc_log_mean_body_mass),
+                              max(df_rmax_fs_cv_metab$sc_log_mean_body_mass), length.out = 100),
+  PC1 = mean(df_rmax_fs_cv_metab$PC1),
+  sc_MIMR = mean(df_rmax_fs_cv_metab$sc_MIMR),
+  log_mean_body_mass = seq(min(df_rmax_fs_cv_metab$log_mean_body_mass),
+                           max(df_rmax_fs_cv_metab$log_mean_body_mass), length.out = 100)
 )
 
 #Posterior predictions
@@ -1467,9 +1491,10 @@ gg_linpred_bs_cv
 
 #Prediction df
 df_pred_pc1_cv <- tibble(
-  sc_log_mean_body_mass = mean(df_mammal_cv_bs_fs_w$sc_log_mean_body_mass),
-  PC1 = seq(min(df_mammal_cv_bs_fs_w$PC1),
-            max(df_mammal_cv_bs_fs_w$PC1), length.out = 100)
+  sc_log_mean_body_mass = mean(df_rmax_fs_cv_metab$sc_log_mean_body_mass),
+  PC1 = seq(min(df_rmax_fs_cv_metab$PC1),
+            max(df_rmax_fs_cv_metab$PC1), length.out = 100),
+  sc_MIMR = mean(df_rmax_fs_cv_metab$sc_MIMR)
 )
 
 #Get expected posterior predictions
@@ -1502,6 +1527,74 @@ gg_linpred_pc1_cv <- ggplot(linpred_draws_pc1_cv, aes(x = PC1, y = .linpred)) +
 
 gg_linpred_pc1_cv
 
+#Prediction df
+df_pred_met_cv <- tibble(
+  sc_log_mean_body_mass = mean(df_rmax_fs_cv_metab$sc_log_mean_body_mass),
+  PC1 = mean(df_rmax_fs_cv_metab$PC1),
+  MIMR = seq(
+    min(df_rmax_fs_cv_metab$MIMR),
+    max(df_rmax_fs_cv_metab$MIMR),
+    length.out = 100
+  )
+) %>%
+  mutate(
+    sc_MIMR = (MIMR - mean(df_rmax_fs_cv_metab$MIMR)) /
+      sd(df_rmax_fs_cv_metab$MIMR)
+  )
+
+#Get expected posterior predictions
+epred_draws_met_cv <- add_epred_draws(
+  brms_k_cv_bs_met,
+  newdata = df_pred_met_cv,
+  re_formula = NA
+)
+
+gg_epred_met_cv <- ggplot(
+  epred_draws_met_cv, aes(x = MIMR, y = .epred)
+) +
+  stat_lineribbon(
+    .width = 0.89, alpha = 0.65, linewidth = 2.0,
+    color = "black", fill = "grey"
+  ) +
+  labs(
+    x = "Mass Independent Metabolic Rate",
+    y = "Predicted CV (k)"
+  ) +
+  theme_classic(base_size = 14) +
+  scale_y_continuous(breaks = scales::pretty_breaks()) +
+  scale_x_continuous(breaks = scales::pretty_breaks()) +
+  theme(legend.position = "none")
+
+gg_epred_met_cv
+
+#Get expected posterior predictions
+linpred_draws_met_cv <- add_linpred_draws(
+  brms_k_cv_bs_met,
+  newdata = df_pred_met_cv,
+  re_formula = NA
+)
+
+gg_linpred_met_cv <- ggplot(
+  linpred_draws_met_cv, aes(x = MIMR, y = .linpred)
+) +
+  stat_lineribbon(
+    .width = 0.89, alpha = 0.65, linewidth = 2.0,
+    color = "black", fill = "grey"
+  ) +
+  labs(
+    x = "Mass Independent Metabolic Rate",
+    y = "Predicted CV (logit)"
+  ) +
+  theme_classic(base_size = 14) +
+  coord_cartesian(ylim = c(-3.75, 2.15)) +
+  scale_y_continuous(breaks = scales::pretty_breaks()) +
+  scale_x_continuous(breaks = scales::pretty_breaks()) +
+  theme(legend.position = "none")
+
+gg_linpred_met_cv
+
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure SX - Bayesian MIMR CV.jpeg", plot = gg_epred_met_cv, width = 5, height = 5)
+
 
 gg_epred_bs_pc1_cv <- plot_grid(gg_epred_bs_cv, gg_epred_pc1_cv, nrow = 1, align = 'hv')
 gg_epred_bs_pc1_cv
@@ -1512,7 +1605,17 @@ gg_linpred_bs_pc1_cv
 gg_epred_fs_cv <- plot_grid(gg_epred_bs_pc1, gg_linpred_bs_pc1_cv, nrow = 2, align = "hv")
 gg_epred_fs_cv
 
-# ggsave("../R/Figures/Figure 2 - Predicted Rmax & CV ~ BS + PC1.jpeg", plot = gg_epred_fs_cv, width = 8, height = 8)
+gg_epred_bs_pc1_cv <- plot_grid(
+  gg_epred_bs_cv, gg_epred_pc1_cv, gg_epred_met_cv,
+  nrow = 1, align = "hv"
+)
+gg_epred_bs_pc1_cv
+
+gg_linpred_bs_pc1_cv <- plot_grid(
+  gg_linpred_bs_cv, gg_linpred_pc1_cv, gg_linpred_met_cv,
+  nrow = 1, align = "hv"
+)
+gg_linpred_bs_pc1_cv
 
 
 ###### Joint model between CV ~ rmax + MISMR & rmax ~ bs + PC1 ######
@@ -1577,6 +1680,7 @@ priors_updated <- c(
 
   #Priors for k_cv model, no prior information, weakly informative priors
   set_prior("normal(0, 1)", class = "b", resp = "meankcv"),
+  set_prior("normal(0, 1)", class = "Intercept", resp = "meankcv"),
   set_prior("student_t(3, 0, 10)", class = "sd", group = "phylo", resp = "meankcv"),
   set_prior("exponential(1)", class = "phi", resp = "meankcv")
   # set_prior("student_t(3, 0, 0.6)",    class = "sigma", resp = "logitkcv")
