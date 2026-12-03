@@ -1,4 +1,4 @@
-# Exploring Relationships between rmax, body size and fast-slow life history strategies and metabolism in mammals
+#Bayesian Models Exploring Relationships between rmax, body size and fast-slow life history strategies and metabolism in mammals
 
 #Author(s): Reilly O'Connor
 #Version: 2024-06-11
@@ -28,9 +28,6 @@ source("../Slow_Fast_Stability/R/src/0 - Functions.R")
 
 #Set BRMS cmdstanr
 options(brms.backend = "cmdstanr")
-
-#set seed for reproducibility
-set.seed(27)
 
 #load all data
 #Mammal Phylogeny from Beccari et al 2024
@@ -65,7 +62,6 @@ df_mammal_fs <- read.csv("../Slow_Fast_Stability/R/Outputs/Beccari Fast-Slow res
 
 ##### Code #####
 ##### Relationship between rmax ~ Body Size + PC1 #####
-
 #Line up Species names with Phylogeny for rmax, PC1 data frame
 df_rmax_fs <- merge(df_mammal_fs, df_growth, by = c("GBIF_ID")) %>%
   dplyr::select(- X.x, -X.1, -X.y, - Species.y, - Binomial, Binomial = Species.x)
@@ -82,6 +78,7 @@ df_rmax_fs_sub <- df_rmax_fs %>%
          log_mean_body_mass = log10(Mass_g)) %>%
   mutate(realm = factor(General_system, levels = c("T", "F", "W", "SA")))
 
+#For use later when unscaling between models and datasetss
 global_mean_log_body_mass <- mean(df_rmax_fs_sub$log_mean_body_mass)
 global_sd_log_body_mass <- sd(df_rmax_fs_sub$log_mean_body_mass)
 
@@ -121,6 +118,7 @@ priors_null <- c(
   set_prior("student_t(3, 0, 10)", class = "sigma")
 )
 
+#Fit multiple rmax models here for estimation of marginal and conditional bayes R2
 brms_rmax_null <- brm(
   formula = log_rmax ~ 1 + (1 | gr(phylo, cov = A)),
   data = df_rmax_fs_sub,
@@ -132,7 +130,7 @@ brms_rmax_null <- brm(
   control = list(adapt_delta = 0.95),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_null",
   file_refit = "on_change"
 )
@@ -151,7 +149,7 @@ brms_rmax_bs <- brm(
   control = list(adapt_delta = 0.95),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_bs", 
   file_refit = "on_change"
 )
@@ -170,7 +168,7 @@ brms_rmax_bs_pc1 <- brm(
   control = list(adapt_delta = 0.95),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_bs_pc1", 
   file_refit = "on_change"
 )
@@ -189,7 +187,7 @@ brms_rmax_bs_pc1_realm <- brm(
   control = list(adapt_delta = 0.95),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_rmax_bs_pc1_realm", 
   file_refit = "on_change"
 )
@@ -205,26 +203,27 @@ r2_bayes(brms_rmax_bs_pc1_realm, ci = 0.89)
 
 brms_rmax_bs_pc1_realm
 brms_rmax_bs_pc1
+
 pp_check(brms_rmax_bs_pc1, ndraws = 100)
 bayes_R2(brms_rmax_bs_pc1, probs = c(0.055, 0.945))
+r2_bayes(brms_rmax_bs_pc1, ci = 0.89)
 summary(brms_rmax_bs_pc1, prob = 0.89)
 plot(brms_rmax_bs_pc1)
 
 #Estimates of body size unscaled
 draws <- as_draws_df(brms_rmax_bs_pc1) %>%
-  mutate(
-    beta_x  = b_sc_log_mean_body_mass / sd(df_rmax_fs_sub$log_mean_body_mass),
-    alpha_x = b_Intercept - b_sc_log_mean_body_mass * mean(df_rmax_fs_sub$log_mean_body_mass) / sd(df_rmax_fs_sub$log_mean_body_mass)
-  )
+  mutate(beta_x  = b_sc_log_mean_body_mass / global_sd_log_body_mass,
+         alpha_x = b_Intercept - b_sc_log_mean_body_mass *  global_mean_log_body_mass/ global_sd_log_body_mass)
 
-draws %>% 
-  summarise(Coefficient = mean(beta_x), l95 = quantile(beta_x, .055), u95 = quantile(beta_x, .945))
+draws %>% summarise(Coefficient = mean(beta_x), 
+            l95 = quantile(beta_x, .055), 
+            u95 = quantile(beta_x, .945))
 
-draws %>% 
-  summarise(Intercept = mean(alpha_x), l95 = quantile(alpha_x, .055), u95 = quantile(alpha_x, .945))
+draws %>% summarise(Intercept = mean(alpha_x), 
+            l95 = quantile(alpha_x, .055), 
+            u95 = quantile(alpha_x, .945))
 
-
-#Create new data for prediction
+#Create new data for predictions
 df_pred_bs <- tibble(
   sc_log_mean_body_mass = seq(min(df_rmax_fs_sub$sc_log_mean_body_mass),
                            max(df_rmax_fs_sub$sc_log_mean_body_mass), length.out = 100),
@@ -257,8 +256,7 @@ gg_epred_bs
 df_pred_pc1 <- tibble(
   sc_log_mean_body_mass = mean(df_rmax_fs_sub$sc_log_mean_body_mass),
   PC1 = seq(min(df_rmax_fs_sub$PC1),
-            max(df_rmax_fs_sub$PC1), length.out = 100)
-)
+            max(df_rmax_fs_sub$PC1), length.out = 100))
 
 #Get expected posterior predictions
 epred_draws_pc1 <- add_epred_draws(brms_rmax_bs_pc1, newdata = df_pred_pc1, re_formula = NA)
@@ -298,6 +296,7 @@ df_lpi_groups <- merge(df_lpi, df_mammal_groups, by = "Binomial")
 df_lpi_mammal_bs <- merge(df_lpi_groups, df_body_mass, by = "GBIF_ID") 
 
 df_lpi_groups_tbl_ave <- df_lpi_mammal_bs %>%
+  #Important to note that the below window line needs to be hashed out to run the other lpi data based on double generation length window sizes... To check alternative window size results simply adjust the number being filtered
   filter(cv_window == 5) %>%
   group_by(Group, Binomial) %>%
   summarise(mean_body_mass = mean(mean_body_mass),
@@ -361,8 +360,10 @@ df_mammal_cv_bs_fs <- df_lpi_fs %>%
   ungroup()
 
 df_mammal_cv_bs_fs_w <- df_mammal_cv_bs_fs %>% 
+  #Important to note that the below window line needs to be hashed out to run the other lpi data based on double generation length window sizes... To check alternative window size results simply adjust the number being filtered
   filter(cv_window == 5) %>%
-  mutate(sc_log_mean_body_mass = scale(log_mean_body_mass)[,1]) %>% #dont need to scale based on global body size, only need that for priors in joint model
+  #dont need to scale based on global body size, only need that for priors in joint model
+  mutate(sc_log_mean_body_mass = scale(log_mean_body_mass)[,1]) %>% 
   mutate(realm = factor(General_system, levels = c("T", "F", "W", "SA")))
 
 unique(df_mammal_cv_bs_fs_w$Binomial)
@@ -386,7 +387,7 @@ brms_k_cv_group <- brm(
   chains = 4, cores = 4,
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_k_cv_group", 
   file_refit = "on_change"
 )
@@ -398,6 +399,7 @@ pp_check(brms_k_cv_group, ndraws = 100)
 bayes_R2(brms_k_cv_group, probs = c(0.055, 0.945))
 summary(brms_k_cv_group, prob = 0.89)
 plot(brms_k_cv_group)
+.
 
 brms_k_cv_realm <- brm(
   formula = mean_k_cv ~ realm,
@@ -407,7 +409,7 @@ brms_k_cv_realm <- brm(
   chains = 4, cores = 4,
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_k_cv_realm", 
   file_refit = "on_change"
 )
@@ -434,7 +436,7 @@ median_hdci(emm_draws, .width = 0.89)
 emm_draws$Group <- factor(emm_draws$Group, levels=c('Marine Mammals', 'Elephants', 'Ungulates', 'Carnivores', 'Marsupials', 'Primates', 'Glires', 'Bats', 'Insectivores'))
 
 #Plot group posterior distributions
-gg_cv_means <- ggplot(emm_draws, aes(x = .value, y = Group, fill = Group)) +
+gg_cv_means <- ggplot(emm_draws %>% filter(!Group == "Elephants"), aes(x = .value, y = Group, fill = Group)) +
   stat_halfeye(alpha = 0.7, .width = c(0.89, 0.95)) +
   scale_fill_brewer(palette = "Set3") +
   labs(x = "Estimated CV",
@@ -488,7 +490,7 @@ gg_cv_realm <- ggplot(
 
 gg_cv_realm
 
-# ggsave("../Slow_Fast_Stability/R/Figures/Figure S2b - Predicted CV2 Across Environmental Realms.jpeg", plot = gg_cv_realm, width = 6, height = 4.5)
+ggsave("../Slow_Fast_Stability/R/Figures/Figure S2b - Predicted CV2 Across Environmental Realms.jpeg", plot = gg_cv_realm, width = 6, height = 4.5)
 
 gg_cv_groupings <- plot_grid(gg_cv_means, gg_cv_realm)
 gg_cv_groupings
@@ -545,7 +547,7 @@ brms_kcv_null <- brm(
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_null", 
   file_refit = "on_change"
 )
@@ -567,7 +569,7 @@ brms_kcv_bs <- brm(
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_bs", 
   file_refit = "on_change"
 )
@@ -589,7 +591,7 @@ brms_kcv_bs_pc1 <- brm(
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_bs_pc1", 
   file_refit = "on_change"
 )
@@ -611,7 +613,7 @@ brms_kcv_bs_pc1_realm <- brm(
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE),
-  seed = 27,
+  seed = 14,
   file = "../Slow_Fast_Stability/R/Outputs/brms_kcv_bs_pc1_realm", 
   file_refit = "on_change"
 )
@@ -628,18 +630,17 @@ loo_compare(loo_kcv_bs_pc1, loo_kcv_bs_pc1_realm)
 
 brms_kcv_bs_pc1_realm
 brms_kcv_bs_pc1
+
 pp_check(brms_kcv_bs_pc1, ndraws = 100)
 bayes_R2(brms_kcv_bs_pc1, probs = c(0.055, 0.945))
+r2_bayes(brms_kcv_bs_pc1, ci = 0.89)
 summary(brms_kcv_bs_pc1, prob = 0.89)
 plot(brms_kcv_bs_pc1)
 
-
 #Estimates of body size unscaled
 draws <- as_draws_df(brms_kcv_bs_pc1) %>%
-  mutate(
-    beta_x  = b_sc_log_mean_body_mass / sd(df_mammal_cv_bs_fs_w$log_mean_body_mass),
-    alpha_x = b_Intercept - b_sc_log_mean_body_mass * mean(df_mammal_cv_bs_fs_w$log_mean_body_mass) / sd(df_mammal_cv_bs_fs_w$log_mean_body_mass)
-  )
+  mutate(beta_x  = b_sc_log_mean_body_mass / sd(df_mammal_cv_bs_fs_w$log_mean_body_mass),
+         alpha_x = b_Intercept - b_sc_log_mean_body_mass * mean(df_mammal_cv_bs_fs_w$log_mean_body_mass) / sd(df_mammal_cv_bs_fs_w$log_mean_body_mass))
 
 draws %>% 
   summarise(Coefficient = mean(beta_x), l95 = quantile(beta_x, .055), u95 = quantile(beta_x, .945))
@@ -647,15 +648,13 @@ draws %>%
 draws %>% 
   summarise(Intercept = mean(alpha_x), l95 = quantile(alpha_x, .055), u95 = quantile(alpha_x, .945))
 
-
 #Prediction df
 df_pred_bs_cv <- tibble(
   sc_log_mean_body_mass = seq(min(df_mammal_cv_bs_fs_w$sc_log_mean_body_mass),
                               max(df_mammal_cv_bs_fs_w$sc_log_mean_body_mass), length.out = 100),
   PC1 = mean(df_mammal_cv_bs_fs_w$PC1),
   log_mean_body_mass = seq(min(df_mammal_cv_bs_fs_w$log_mean_body_mass),
-                              max(df_mammal_cv_bs_fs_w$log_mean_body_mass), length.out = 100)
-)
+                              max(df_mammal_cv_bs_fs_w$log_mean_body_mass), length.out = 100))
 
 #Posterior predictions
 epred_draws_bs_cv <- add_epred_draws(brms_kcv_bs_pc1, newdata = df_pred_bs_cv, re_formula = NA)
@@ -750,7 +749,7 @@ gg_epred_fs_cv
 
 # ggsave("../Slow_Fast_Stability/R/Figures/Figure 2 - Predicted Rmax & CV ~ BS + PC1.jpeg", plot = gg_epred_fs_cv, width = 8, height = 8)
 
-##### Joint model between CV ~ rmax & rmax ~ bs + PC1 #####
+##### Path model between CV ~ rmax & rmax ~ bs + PC1 #####
 df_rmax_fs_lpi <- merge(df_rmax_fs, df_lpi_mbs, by = c("GBIF_ID")) %>%
   rename(Binomial = Binomial.x)
 
@@ -808,11 +807,17 @@ priors_updated <- c(
   
   #Priors for k_cv model, no prior information, weakly informative priors
   set_prior("normal(0, 1)", class = "b", resp = "meankcv"),
-  # set_prior("normal(0, 1)", class = "Intercept", resp = "meankcv"),
+  set_prior("normal(0, 1)", class = "Intercept", resp = "meankcv"),
   set_prior("student_t(3, 0, 10)", class = "sd", group = "phylo", resp = "meankcv"),
   set_prior("exponential(1)", class = "phi", resp = "meankcv")
   # set_prior("student_t(3, 0, 10)",    class = "sigma", resp = "logitkcv")
-)
+  
+  # ,
+  #Priors for phylo correlation between rmax and cv models
+  #Exploring this also requires changing the models to have a 1 |p| gr(phylo, cov = A)...
+  #These all ended up with wide intervals that span 0 and have no meaningful impact on coefficients or inference drawn from models so they've been left out...
+  # set_prior("lkj(2)", class = "cor", group = "phylo")
+  )
 
 fit_joint_rmax_pc_bs <- brm(
   brms::bf(log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A))) +
@@ -827,9 +832,12 @@ fit_joint_rmax_pc_bs <- brm(
   ),  
   chains = 4, cores = 4,
   warmup = 2000, iter = 4000,
+  seed = 14,
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
-  save_pars = save_pars(all = TRUE)
+  save_pars = save_pars(all = TRUE),
+  file = "../Slow_Fast_Stability/R/Outputs/brms_joint_rmax_pc_bs",
+  file_refit = "on_change"
 )
 
 
@@ -848,7 +856,10 @@ fit_joint_rmax_rpc_bs <- brm(
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
-  save_pars = save_pars(all = TRUE)
+  save_pars = save_pars(all = TRUE),
+  seed = 14,
+  file = "../Slow_Fast_Stability/R/Outputs/brms_joint_rmax_rpc_bs",
+  file_refit = "on_change"
 )
 
 fit_joint_rmax_rpc <- brm(
@@ -863,11 +874,14 @@ fit_joint_rmax_rpc <- brm(
                   Beta(link = "logit")
     ),  
   chains = 4, cores = 4,
+  seed = 14,
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
-  save_pars = save_pars(all = TRUE)
-)
+  save_pars = save_pars(all = TRUE),
+  file = "../Slow_Fast_Stability/R/Outputs/brms_joint_rmax_rpc",
+  file_refit = "on_change"
+  )
 
 fit_joint_rmax_rbs <- brm(
   brms::bf(log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A))) +
@@ -884,8 +898,11 @@ fit_joint_rmax_rbs <- brm(
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
-  save_pars = save_pars(all = TRUE)
-)
+  seed = 14,
+  save_pars = save_pars(all = TRUE),
+  file = "../Slow_Fast_Stability/R/Outputs/brms_joint_rmax_rbs",
+  file_refit = "on_change"
+  )
 
 fit_joint_rmax <- brm(
   brms::bf(log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A))) +
@@ -902,46 +919,76 @@ fit_joint_rmax <- brm(
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
-  save_pars = save_pars(all = TRUE)
-)
+  seed = 14,
+  save_pars = save_pars(all = TRUE),
+  file = "../Slow_Fast_Stability/R/Outputs/brms_joint_rmax",
+  file_refit = "on_change"
+  )
 
-loo_bs_rmax_pc_bs <- brms::loo(fit_joint_rmax_pc_bs)
-loo_bs_rmax_pc_bs
+#Loo results are saved below, take a while to run with the reloo...
+# loo_bs_rmax_pc_bs <- brms::loo(fit_joint_rmax_pc_bs, moment_match = T, reloo = T)
+# loo_bs_rmax_pc_bs
+# 
+# loo_bs_rmax_rpc_bs <- brms::loo(fit_joint_rmax_rpc_bs, moment_match = T, reloo = T)
+# loo_bs_rmax_rpc_bs
+# 
+# loo_bs_rmax_rpc <- brms::loo(fit_joint_rmax_rpc, moment_match = T, reloo = T)
+# loo_bs_rmax_rpc
+# 
+# loo_bs_rmax_rbs <- brms::loo(fit_joint_rmax_rbs, moment_match = T, reloo = T)
+# loo_bs_rmax_rbs
+# 
+# loo_bs_rmax <- brms::loo(fit_joint_rmax, moment_match = T, reloo = T)
+# loo_bs_rmax
+# 
+# loo_compare(loo_bs_rmax_pc_bs, loo_bs_rmax_rpc_bs, loo_bs_rmax, loo_bs_rmax_rpc, loo_bs_rmax_rbs)
+# loo_model_weights(list(loo_bs_rmax_pc_bs, loo_bs_rmax_rpc_bs, loo_bs_rmax_rpc, loo_bs_rmax, loo_bs_rmax_rbs))
 
-loo_bs_rmax_rpc_bs <- brms::loo(fit_joint_rmax_rpc_bs)
-loo_bs_rmax_rpc_bs
+# saveRDS(list(pc_bs = loo_bs_rmax_pc_bs, rpc_bs = loo_bs_rmax_rpc_bs, rpc = loo_bs_rmax_rpc, rmax = loo_bs_rmax, rbs = loo_bs_rmax_rbs), "../Slow_Fast_Stability/R/Outputs/loo_path_models.rds")
 
-loo_bs_rmax_rpc <- brms::loo(fit_joint_rmax_rpc)
-loo_bs_rmax_rpc
+#load up the saved loo results and check comparisons or individually with $
+loo_all_saved <- readRDS("../Slow_Fast_Stability/R/Outputs/loo_path_models.rds")
 
-loo_bs_rmax_rbs <- brms::loo(fit_joint_rmax_rbs)
-loo_bs_rmax_rbs
+loo_all_saved$pc_bs
+loo_all_saved$rpc_bs
+loo_all_saved$rpc
+loo_all_saved$rbs
+loo_all_saved$rmax
 
-loo_bs_rmax <- brms::loo(fit_joint_rmax)
-loo_bs_rmax
+loo_compare(loo_all_saved)
+loo_model_weights(loo_all_saved)
 
-loo_compare(loo_bs_rmax_pc_bs, loo_bs_rmax_rpc_bs, loo_bs_rmax, loo_bs_rmax_rpc, loo_bs_rmax_rbs)
-loo_model_weights(list(loo_bs_rmax_pc_bs, loo_bs_rmax_rpc_bs, loo_bs_rmax_rpc, loo_bs_rmax, loo_bs_rmax_rbs))
-
+#Posterior predictive checks - rmax
 pp_check(fit_joint_rmax_pc_bs, ndraws = 100, resp = "logrmax")
 pp_check(fit_joint_rmax_rpc_bs, ndraws = 100, resp = "logrmax")
+pp_check(fit_joint_rmax_rpc, ndraws = 100, resp = "logrmax")
+pp_check(fit_joint_rmax_rbs, ndraws = 100, resp = "logrmax")
+pp_check(fit_joint_rmax, ndraws = 100, resp = "logrmax")
+
+#Posterio predictive checks - cv
+pp_check(fit_joint_rmax_pc_bs, ndraws = 100, resp = "meankcv")
+pp_check(fit_joint_rmax_rpc_bs, ndraws = 100, resp = "meankcv")
 pp_check(fit_joint_rmax_rpc, ndraws = 100, resp = "meankcv")
 pp_check(fit_joint_rmax_rbs, ndraws = 100, resp = "meankcv")
 pp_check(fit_joint_rmax, ndraws = 100, resp = "meankcv")
 
+summary(fit_joint_rmax_pc_bs, prob = 0.89)
+summary(fit_joint_rmax_rpc_bs, prob = 0.89)
+summary(fit_joint_rmax_rpc, prob = 0.89)
+summary(fit_joint_rmax_rbs, prob = 0.89)
+
 bayes_R2(fit_joint_rmax, resp = "logrmax", probs = c(0.055, 0.945))
 bayes_R2(fit_joint_rmax, resp = "meankcv", probs = c(0.055, 0.945))
-summary(fit_joint_rmax, prob = 0.89)
 plot(fit_joint_rmax)
+.
 
-summary(fit_joint_rmax_rpc_bs, prob = 0.89)
+summary(fit_joint_rmax, prob = 0.89)
 
 #Estimates of body size unscaled
 draws <- as_draws_df(fit_joint_rmax) %>%
   mutate(
-    beta_x  = b_logrmax_sc_log_mean_body_mass / sd(df_rmax_fs_lpi_sub_w$log_mean_body_mass),
-    alpha_x = b_logrmax_Intercept - b_logrmax_sc_log_mean_body_mass * mean(df_rmax_fs_lpi_sub_w$log_mean_body_mass) / sd(df_rmax_fs_lpi_sub_w$log_mean_body_mass)
-  )
+    beta_x  = b_logrmax_sc_log_mean_body_mass / global_sd_log_body_mass,
+    alpha_x = b_logrmax_Intercept - b_logrmax_sc_log_mean_body_mass * global_mean_log_body_mass / global_sd_log_body_mass)
 
 draws %>% 
   summarise(Coefficient = mean(beta_x), l95 = quantile(beta_x, .055), u95 = quantile(beta_x, .945))
@@ -949,39 +996,36 @@ draws %>%
 draws %>% 
   summarise(Intercept = mean(alpha_x), l95 = quantile(alpha_x, .055), u95 = quantile(alpha_x, .945))
 
-
+#Forest plot...
 mcmc_plot(fit_joint_rmax, 
           type = "intervals", 
           prob = 0.5, 
           prob_outer = 0.89,
           point_est = "median")
 
-conditional_effects(fit_joint_rmax, "sc_log_mean_body_mass", resp = "logrmax")
-conditional_effects(fit_joint_rmax, "PC1", resp = "logrmax")
-conditional_effects(fit_joint_rmax, "log_rmax", resp = "meankcv")
+# conditional_effects(fit_joint_rmax, "sc_log_mean_body_mass", resp = "logrmax")
+# conditional_effects(fit_joint_rmax, "PC1", resp = "logrmax")
+# conditional_effects(fit_joint_rmax, "log_rmax", resp = "meankcv")
 # conditional_effects(fit_joint_rmax, "sc_log_mean_body_mass", resp = "meankcv")
 # conditional_effects(fit_joint_rmax, "PC1", resp = "meankcv")
 
 posterior <- as_draws_df(fit_joint_rmax)
 
 posterior_ind <- posterior %>%
-  mutate(
-    indirect_bs = b_logrmax_sc_log_mean_body_mass * b_meankcv_log_rmax,
-    indirect_pc1 = b_logrmax_PC1 * b_meankcv_log_rmax)
+  mutate(indirect_bs = b_logrmax_sc_log_mean_body_mass * b_meankcv_log_rmax,
+         indirect_pc1 = b_logrmax_PC1 * b_meankcv_log_rmax)
 
 rmax_median_ci <- posterior_ind %>%
-  summarise(
-    lower = quantile(b_meankcv_log_rmax, 0.055),
-    median = mean(b_meankcv_log_rmax),
-    upper = quantile(b_meankcv_log_rmax, 0.945),
-    pred = "rmax")
+  summarise(lower = quantile(b_meankcv_log_rmax, 0.055),
+            median = mean(b_meankcv_log_rmax),
+            upper = quantile(b_meankcv_log_rmax, 0.945),
+            pred = "rmax")
 
 bs_median_ci<- posterior_ind %>%
-  summarise(
-    lower = quantile(indirect_bs, 0.055),
-    median = mean(indirect_bs),
-    upper = quantile(indirect_bs, 0.945),
-    pred = "body size")
+  summarise(lower = quantile(indirect_bs, 0.055),
+            median = mean(indirect_bs),
+            upper = quantile(indirect_bs, 0.945),
+            pred = "body size")
 
 pc1_median_ci<- posterior_ind %>%
   summarise(
@@ -1032,7 +1076,7 @@ gg_rmax_cv <- ggplot(linpred_pc1_cv, aes(x = log_rmax, y = .linpred)) +
                   color = "blue3", fill = "grey") +
   labs(x = "Growth Potential (log(rmax))", y = "Predicted CV") +
   theme_classic(base_size = 14) +
-  scale_y_continuous(limits = c(-4.05, 1.85), breaks = scales::pretty_breaks()) +
+  scale_y_continuous(limits = c(-4.05, 2.0), breaks = scales::pretty_breaks()) +
   scale_x_continuous(breaks = scales::pretty_breaks()) +
   theme(legend.position = "none")
 
@@ -1042,15 +1086,15 @@ gg_rmax_cv
 
 
 ##### Supplement Models ######
-#Important to note that in this section you need to be aware of which data frame is being used to fit the model, as I kept switching them around and no longer have the patience to rewrite everything...
-#Also some of these dataframes are made above and to explore different window lengths or use the alternative generation-time window sizes to estimate variability will require adjusting previous filters or loaded .csvs... 
+#Important to note that in this section you need to be aware of which csv and data frame is being used to fit the model, as I kept switching them around and no longer have the patience to rewrite everything...
+#Also some of these dataframes are made above and to explore different window lengths or use the alternative generation-time window sizes to estimate variability will require adjusting previous filters or loaded .csvs...
 
-###### Relationship between rmax ~ Body Size + PC1 - Count Method Data Only  ###### bu
+###### Relationship between rmax ~ Body Size + PC1 - Count Method Data Only  ######
 #Line up Species names with Phylogeny for rmax, PC1 data frame
-df_rmax_fs <- merge(df_mammal_fs, df_growth_count, by = c("GBIF_ID")) %>%
+df_rmax_fs_count <- merge(df_mammal_fs, df_growth_count, by = c("GBIF_ID")) %>%
   dplyr::select(- X.x, -X.1, -X.y, - Species.y, - Binomial, Binomial = Species.x)
 
-df_rmax_fs_sub <- df_rmax_fs %>%
+df_rmax_fs_count_sub <- df_rmax_fs_count %>%
   # anti_join(df_lpi_sp, by = "GBIF_ID") %>%
   group_by(Binomial, GBIF_ID) %>%
   summarise(rmax = mean(Growth_rate_per_yr), 
@@ -1063,23 +1107,23 @@ df_rmax_fs_sub <- df_rmax_fs %>%
          sc_log_rmax = scale(log_rmax)[,1],
          sc_log_mean_body_mass = scale(log_mean_body_mass)[,1])
 
-unique(df_rmax_fs_sub$Binomial)
+unique(df_rmax_fs_count_sub$Binomial)
 
 #Match Phylogeny up
-sp  <- unique(df_rmax_fs_sub$Binomial) 
+sp  <- unique(df_rmax_fs_count_sub$Binomial) 
 
 #Prune tree
 setdiff(sp, df_tree$tip.label)
 keep <- intersect(df_tree$tip.label, sp)
 tr_pruned <- drop.tip(df_tree, setdiff(df_tree$tip.label, keep))
 
-rownames(df_rmax_fs_sub) <- df_rmax_fs_sub$Binomial
+rownames(df_rmax_fs_count_sub) <- df_rmax_fs_count_sub$Binomial
 
 #Phylogeny correlation matrix
 rmax_fs_corrma <- vcv(tr_pruned, corr = TRUE)
 
 #Make grouping factor phylo
-df_rmax_fs_sub$phylo <- factor(df_rmax_fs_sub$Binomial, levels = rownames(rmax_fs_corrma))
+df_rmax_fs_count_sub$phylo <- factor(df_rmax_fs_count_sub$Binomial, levels = rownames(rmax_fs_corrma))
 
 #Model Priors
 priors <- c(
@@ -1091,18 +1135,19 @@ priors <- c(
 
 brms_bs_rmax <- brm(
   formula = log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A)),
-  data = df_rmax_fs_sub,
+  data = df_rmax_fs_count_sub,
   data2 = list(A = rmax_fs_corrma),
   prior = priors,
   family = gaussian(),
   chains = 4, cores = 4, 
   warmup = 2000, iter = 4000,
   control = list(adapt_delta = 0.99),
+  seed = 27,
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE)
 )
 
-loo_bs_rmax <- brms::loo(brms_bs_rmax)
+loo_bs_rmax <- brms::loo(brms_bs_rmax, moment_match = T, reloo = T)
 loo_bs_rmax
 
 brms_bs_rmax
@@ -1114,8 +1159,8 @@ plot(brms_bs_rmax)
 #Estimates of body size unscaled
 draws <- as_draws_df(brms_bs_rmax) %>%
   mutate(
-    beta_x  = b_sc_log_mean_body_mass / sd(df_rmax_fs_sub$log_mean_body_mass),
-    alpha_x = b_Intercept - b_sc_log_mean_body_mass * mean(df_rmax_fs_sub$log_mean_body_mass) / sd(df_rmax_fs_sub$log_mean_body_mass)
+    beta_x  = b_sc_log_mean_body_mass / sd(df_rmax_fs_count_sub$log_mean_body_mass),
+    alpha_x = b_Intercept - b_sc_log_mean_body_mass * mean(df_rmax_fs_count_sub$log_mean_body_mass) / sd(df_rmax_fs_count_sub$log_mean_body_mass)
   )
 
 draws %>% 
@@ -1124,14 +1169,13 @@ draws %>%
 draws %>% 
   summarise(Intercept = mean(alpha_x), l95 = quantile(alpha_x, .05), u95 = quantile(alpha_x, .95))
 
-
 #Create new data for prediction
 df_pred_bs <- tibble(
-  sc_log_mean_body_mass = seq(min(df_rmax_fs_sub$sc_log_mean_body_mass),
-                              max(df_rmax_fs_sub$sc_log_mean_body_mass), length.out = 100),
-  PC1 = mean(df_rmax_fs_sub$PC1),
-  log_mean_body_mass = seq(min(df_rmax_fs_sub$log_mean_body_mass),
-                           max(df_rmax_fs_sub$log_mean_body_mass), length.out = 100))
+  sc_log_mean_body_mass = seq(min(df_rmax_fs_count_sub$sc_log_mean_body_mass),
+                              max(df_rmax_fs_count_sub$sc_log_mean_body_mass), length.out = 100),
+  PC1 = mean(df_rmax_fs_count_sub$PC1),
+  log_mean_body_mass = seq(min(df_rmax_fs_count_sub$log_mean_body_mass),
+                           max(df_rmax_fs_count_sub$log_mean_body_mass), length.out = 100))
 
 
 #Get expected posterior predictions
@@ -1177,13 +1221,11 @@ gg_epred_bs_pc1
 
 # ggsave("../R/Figures/Figure SX - Bayesian Rmax - BS + PC1 - Count Method.jpeg", plot = gg_epred_bs_pc1, width = 12, height = 4)
 
-
-
 ###### Relationship between rmax ~ Body Size + PC1 + MIMR ######
 df_rmax_fs_metab <- merge(df_metab, df_rmax_fs, by = c("GBIF_ID")) %>%
   # anti_join(df_lpi_sp, by = "GBIF_ID") %>%
   group_by(Binomial, GBIF_ID) %>%
-  summarise(rmax = mean(Growth_rate_per_yr), 
+  summarise(rmax = mean(rmax), 
             Mass_g = mean(Mass_g.y),
             PC1 = mean(PC1),
             PC2 = mean(PC2),
@@ -1193,7 +1235,6 @@ df_rmax_fs_metab <- merge(df_metab, df_rmax_fs, by = c("GBIF_ID")) %>%
          log_mean_body_mass = log10(Mass_g),
          sc_log_rmax = scale(log_rmax)[,1],
          sc_log_mean_body_mass = scale(log_mean_body_mass)[,1])
-
 
 
 ###### Adding Mass Independent Metabolic Rate ######
@@ -1233,15 +1274,15 @@ priors_1 <- c(
   set_prior("student_t(3, 0, 10)", class = "sigma")
 )
 
-
 brms_bs_rmax_metab <- brm(
   formula = log_rmax ~ sc_log_mean_body_mass + sc_MIMR + (1 | gr(phylo, cov = A)),
   data = df_rmax_fs_metab,
   data2 = list(A = rmax_fs_metab_corrma),
   prior = priors_1,
   family = gaussian(),
+  seed = 27,
   chains = 4, cores = 4, iter = 4000,
-  control = list(adapt_delta = 0.95)
+  control = list(adapt_delta = 0.99)
 )
 
 brms_bs_rmax_pc <- brm(
@@ -1250,8 +1291,9 @@ brms_bs_rmax_pc <- brm(
   data2 = list(A = rmax_fs_metab_corrma),
   prior = priors_1,
   family = gaussian(),
+  seed = 27,
   chains = 4, cores = 4, iter = 4000,
-  control = list(adapt_delta = 0.95)
+  control = list(adapt_delta = 0.99)
 )
 
 brms_bs_rmax_metab_pc <- brm(
@@ -1260,6 +1302,7 @@ brms_bs_rmax_metab_pc <- brm(
   data2 = list(A = rmax_fs_metab_corrma),
   prior = priors_1,
   family = gaussian(),
+  seed = 27,
   chains = 4, cores = 4, iter = 4000,
   control = list(adapt_delta = 0.99)
 )
@@ -1278,8 +1321,8 @@ loo_compare(loo_bs_rmax_pc, loo_bs_rmax_metab, loo_bs_rmax_metab_pc)
 pp_check(brms_bs_rmax_metab_pc, ndraws = 100)
 bayes_R2(brms_bs_rmax_metab_pc)
 summary(brms_bs_rmax_metab_pc, prob = 0.89)
-posterior_summary(brms_bs_rmax_metab_pc, probs = c(0.055, 0.945))
 plot(brms_bs_rmax_metab_pc)
+.
 
 #Create dataframe for prediction
 df_pred_bs <- tibble(
@@ -1343,6 +1386,110 @@ gg_epred_bs_pc1_met
 
 # ggsave("../R/Figures/Figure SX - Bayesian Rmax - Metab.jpeg", plot = gg_epred_bs_pc1_met, width = 12, height = 4)
 
+###### Path model between CV ~ rmax & rmax ~ bs + PC1 - count method ######
+df_rmax_fs_lpi_count <- merge(df_rmax_fs_count, df_lpi_mbs, by = c("GBIF_ID")) %>%
+  rename(Binomial = Binomial.x) %>%
+  filter(cv_window == 5) %>%
+  group_by(Binomial, GBIF_ID) %>%
+  summarise(rmax = mean(Growth_rate_per_yr), 
+            Mass_g = mean(Mass_g),
+            mean_k_cv = mean(k_cv_value),
+            PC1 = mean(PC1),
+            PC2 = mean(PC2)) %>%
+  ungroup() %>%
+  mutate(log_rmax = log10(rmax),
+         log_mean_body_mass = log10(Mass_g),
+         logit_kcv = qlogis(mean_k_cv))
+
+unique(df_rmax_fs_lpi_count$Binomial)
+
+df_rmax_fs_lpi_sub_w <- df_rmax_fs_lpi_count %>%
+  mutate(sc_log_mean_body_mass = scale(log_mean_body_mass)[,1])
+
+#Match Phylogeny up
+sp  <- unique(df_rmax_fs_lpi_sub_w$Binomial) 
+
+#Prune tree
+setdiff(sp, df_tree$tip.label)
+keep <- intersect(df_tree$tip.label, sp)
+tr_pruned <- drop.tip(df_tree, setdiff(df_tree$tip.label, keep))
+
+rownames(df_rmax_fs_lpi_sub_w) <- df_rmax_fs_lpi_sub_w$Binomial
+
+#Phylogeny correlation matrix
+rmax_fs_lpis_corrma <- vcv(tr_pruned, corr = TRUE)
+
+#Make grouping factor phylo
+df_rmax_fs_lpi_sub_w$phylo <- factor(df_rmax_fs_lpi_sub_w$Binomial, levels = rownames(rmax_fs_lpis_corrma))
+
+post_fixef_bspc
+post_sd_phy_bspc
+post_sigma_bspc
+
+priors_updated <- c(
+  
+  # #Priors for rmax model from previous
+  # set_prior("normal(-0.32941983, 0.10)", class = "b", coef = "sc_log_mean_body_mass", resp = "logrmax"),
+  # set_prior("normal(0.16893643, 0.10)", class = "b", coef = "PC1", resp = "logrmax"),
+  # set_prior("normal(0, 1)", class = "Intercept", resp = "logrmax"),
+  # set_prior("student_t(3, 0, 0.6)", class = "sd", group = "phylo", resp = "logrmax"),
+  # set_prior("student_t(3, 0, 0.6)",    class = "sigma", resp = "logrmax"),
+  
+  set_prior("normal(0, 1)", class = "b", resp = "logrmax"),
+  set_prior("normal(0, 1)", class = "Intercept", resp = "logrmax"),
+  set_prior("student_t(3, 0, 10)", class = "sd", group = "phylo", resp = "logrmax"),
+  set_prior("student_t(3, 0, 10)",    class = "sigma", resp = "logrmax"),
+  
+  #Priors for k_cv model, no prior information, weakly informative priors
+  set_prior("normal(0, 1)", class = "b", resp = "meankcv"),
+  set_prior("normal(0, 1)", class = "Intercept", resp = "meankcv"),
+  set_prior("student_t(3, 0, 10)", class = "sd", group = "phylo", resp = "meankcv"),
+  set_prior("exponential(1)", class = "phi", resp = "meankcv")
+  # set_prior("student_t(3, 0, 0.6)",    class = "sigma", resp = "logitkcv")
+)
+
+fit_joint_rmax <- brm(
+  brms::bf(log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A))) +
+    brms::bf(mean_k_cv ~ log_rmax + (1 | gr(phylo, cov = A))) +
+    set_rescor(F),
+  data = df_rmax_fs_lpi_sub_w,
+  data2 = list(A = rmax_fs_lpis_corrma),
+  prior = priors_updated,
+  family = #Beta(link = "logit"),
+    list(
+      gaussian(),
+      # gaussian(),
+      Beta(link = "logit")
+    ),
+  chains = 4, cores = 4, 
+  warmup = 2000, iter = 4000,
+  seed = 27,
+  control = list(adapt_delta = 0.99),
+  sample_prior = "yes",
+  save_pars = save_pars(all = TRUE)
+)
+
+loo_bs_rmax <- brms::loo(fit_joint_rmax, moment_match = T)
+loo_bs_rmax
+
+pp_check(fit_joint_rmax, ndraws = 100, resp = "logrmax")
+pp_check(fit_joint_rmax, ndraws = 100, resp = "meankcv")
+bayes_R2(fit_joint_rmax, resp = "logrmax")
+bayes_R2(fit_joint_rmax, resp = "meankcv")
+summary(fit_joint_rmax, prob = 0.89)
+plot(fit_joint_rmax)
+
+#Estimates of body size unscaled
+draws <- as_draws_df(fit_joint_rmax) %>%
+  mutate(beta_x  = b_logrmax_sc_log_mean_body_mass / sd(df_rmax_fs_lpi_sub_w$log_mean_body_mass),
+         alpha_x = b_logrmax_Intercept - b_logrmax_sc_log_mean_body_mass * mean(df_rmax_fs_lpi_sub_w$log_mean_body_mass) / sd(df_rmax_fs_lpi_sub_w$log_mean_body_mass))
+
+draws %>% 
+  summarise(Coefficient = mean(beta_x), l95 = quantile(beta_x, .05), u95 = quantile(beta_x, .95))
+
+draws %>% 
+  summarise(Intercept = mean(alpha_x), l95 = quantile(alpha_x, .05), u95 = quantile(alpha_x, .95))
+
 
 
 ###### Relationship between CV ~ bs + PC1 + MIMR ######
@@ -1386,7 +1533,6 @@ abline(lm(data = df_rmax_fs_cv_metab, MIMR ~ PC1))
 
 unique(df_rmax_fs_cv_metab$Binomial)
 
-
 #Match Phylogeny up
 sp  <- unique(df_rmax_fs_cv_metab$Binomial) 
 
@@ -1422,6 +1568,7 @@ brms_k_cv_bs_met <- brm(
     Beta(link = "logit"),
   chains = 4, cores = 4, 
   warmup = 2000, iter = 4000,
+  seed = 27,
   control = list(adapt_delta = 0.999),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE)
@@ -1434,6 +1581,7 @@ pp_check(brms_k_cv_bs_met, ndraws = 100)
 bayes_R2(brms_k_cv_bs_met, probs = c(0.055, 0.945))
 summary(brms_k_cv_bs_met, prob = 0.89)
 plot(brms_k_cv_bs_met)
+.
 
 #Estimates of body size unscaled
 draws <- as_draws_df(brms_k_cv_bs_met) %>%
@@ -1618,7 +1766,7 @@ gg_linpred_bs_pc1_cv <- plot_grid(
 gg_linpred_bs_pc1_cv
 
 
-###### Joint model between CV ~ rmax + MISMR & rmax ~ bs + PC1 ######
+###### Path model between CV ~ rmax + MISMR & rmax ~ bs + PC1 ######
 df_rmax_fs_lpi_met <- merge(df_rmax_fs_lpi, df_metab, by = c("GBIF_ID")) %>%
   filter(cv_window == 5) %>%
   group_by(Binomial, GBIF_ID) %>%
@@ -1686,39 +1834,6 @@ priors_updated <- c(
   # set_prior("student_t(3, 0, 0.6)",    class = "sigma", resp = "logitkcv")
 )
 
-# 
-# fit_joint_rmax_rpc <- brm(
-#     brms::bf(log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A))) +
-#     brms::bf(logit_kcv ~ log_rmax + PC1 + (1 | gr(phylo, cov = A))) +
-#     set_rescor(TRUE),
-#   data = df_rmax_fs_lpi_sub_w,
-#   data2 = list(A = rmax_fs_lpis_corrma),
-#   prior = priors_updated,
-#   family = list(gaussian(), gaussian()
-#   ),
-#   chains = 4, cores = 4,
-#   warmup = 2000, iter = 4000,
-#   control = list(adapt_delta = 0.95),
-#   sample_prior = "yes",
-#   save_pars = save_pars(all = TRUE)
-# )
-# 
-# fit_joint_rmax_rbs <- brm(
-#   brms::bf(log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A))) +
-#     brms::bf(logit_kcv ~ log_rmax + log_mean_body_mass + (1 | gr(phylo, cov = A))) +
-#     set_rescor(TRUE),
-#   data = df_rmax_fs_lpi_sub_w,
-#   data2 = list(A = rmax_fs_lpis_corrma),
-#   prior = priors_updated,
-#   family = list(gaussian(), gaussian()
-#   ),  
-#   chains = 4, cores = 4, 
-#   warmup = 2000, iter = 4000,
-#   control = list(adapt_delta = 0.95),
-#   sample_prior = "yes",
-#   save_pars = save_pars(all = TRUE)
-# )
-
 fit_joint_rmax <- brm(
   brms::bf(log_rmax ~ sc_log_mean_body_mass + PC1 + (1 | gr(phylo, cov = A))) +
     brms::bf(mean_k_cv ~ log_rmax + sc_MIMR + (1 | gr(phylo, cov = A))) +
@@ -1734,19 +1849,13 @@ fit_joint_rmax <- brm(
   ),
   chains = 4, cores = 4, 
   warmup = 2000, iter = 4000,
+  seed = 27,
   control = list(adapt_delta = 0.99),
   sample_prior = "yes",
   save_pars = save_pars(all = TRUE)
 )
 
-# loo_bs_rmax_rpc <- brms::loo(fit_joint_rmax_rpc)
-# 
-# loo_bs_rmax_rbs <- brms::loo(fit_joint_rmax_rbs)
-
-loo_bs_rmax <- brms::loo(fit_joint_rmax)
-
-# loo_compare(loo_bs_rmax_rpc, loo_bs_rmax_rbs, loo_bs_rmax)
-
+loo_bs_rmax <- brms::loo(fit_joint_rmax, moment_match = T, reloo = T)
 loo_bs_rmax
 
 pp_check(fit_joint_rmax, ndraws = 100, resp = "logrmax")

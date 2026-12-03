@@ -229,4 +229,4 @@ df_lpi_cv_lifespan_t_fin <- merge(df_lpi_cv_lifespan_t, df_lpi_info_unique, by =
 unique(df_lpi_cv_lifespan_t_fin$ID)
 unique(df_lpi_cv_lifespan_t_fin$Binomial)
 
-# write.csv(df_lpi_cv_lifespan_t_fin, "../Slow_Fast_Stability/R/Data/lpi mammal population cv detrended resolved taxonomy lifespan windows.csv")
+# write.csv(df_lpi_cv_lifespan_t_fin, "../Slow_Fast_Stability/R/Outputs/lpi mammal population cv detrended resolved taxonomy lifespan windows.csv")
