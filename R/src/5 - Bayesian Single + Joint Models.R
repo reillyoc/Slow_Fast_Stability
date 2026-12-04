@@ -435,10 +435,16 @@ median_hdci(emm_draws, .width = 0.89)
 
 emm_draws$Group <- factor(emm_draws$Group, levels=c('Marine Mammals', 'Elephants', 'Ungulates', 'Carnivores', 'Marsupials', 'Primates', 'Glires', 'Bats', 'Insectivores'))
 
+df_mammal_cv_bs_fs_w$Group <- factor(df_mammal_cv_bs_fs_w$Group, levels=c('Marine Mammals', 'Elephants', 'Ungulates', 'Carnivores', 'Marsupials', 'Primates', 'Glires', 'Bats', 'Insectivores'))
+
 #Plot group posterior distributions
 gg_cv_means <- ggplot(emm_draws %>% filter(!Group == "Elephants"), aes(x = .value, y = Group, fill = Group)) +
   stat_halfeye(alpha = 0.7, .width = c(0.89, 0.95)) +
+  geom_point(data = df_mammal_cv_bs_fs_w %>% filter(!Group == "Elephants"), aes(x = mean_k_cv, y = Group, color = Group),
+             inherit.aes = FALSE, position = position_nudge(y = -0.15), 
+             size = 1.5, alpha = 0.7) +
   scale_fill_brewer(palette = "Set3") +
+  scale_color_brewer(palette = "Set3") +
   labs(x = "Estimated CV",
        y = "Group") +
   theme_bw(base_size = 14) +
@@ -475,12 +481,26 @@ emm_realm_draws <- gather_emmeans_draws(emm_realm_cv) %>%
 
 median_hdci(emm_realm_draws, .width = 0.89)
 
+df_realm_pts <- df_mammal_cv_bs_fs_w %>%
+  filter(realm %in% realm_order) %>%
+  mutate(
+    realm = factor(
+      realm,
+      levels = realm_order,
+      labels = unname(realm_labels[realm_order])
+    )
+  )
+
 gg_cv_realm <- ggplot(
   emm_realm_draws,
   aes(x = .value, y = realm, fill = realm)
 ) +
   stat_halfeye(alpha = 0.7, .width = c(0.89, 0.95)) +
+  geom_point(data = df_realm_pts, aes(x = mean_k_cv, y = realm, color = realm),
+             inherit.aes = FALSE,
+             size = 1.5, alpha = 0.7) +
   scale_fill_brewer(palette = "Set3") +
+  scale_color_brewer(palette = "Set3") +
   labs(
     x = "Estimated CV2",
     y = "Environmental realm"
@@ -490,7 +510,7 @@ gg_cv_realm <- ggplot(
 
 gg_cv_realm
 
-ggsave("../Slow_Fast_Stability/R/Figures/Figure S2b - Predicted CV2 Across Environmental Realms.jpeg", plot = gg_cv_realm, width = 6, height = 4.5)
+# ggsave("../Slow_Fast_Stability/R/Figures/Figure S2b - Predicted CV2 Across Environmental Realms.jpeg", plot = gg_cv_realm, width = 6, height = 4.5)
 
 gg_cv_groupings <- plot_grid(gg_cv_means, gg_cv_realm)
 gg_cv_groupings
