@@ -497,7 +497,7 @@ gg_cv_realm <- ggplot(
 ) +
   stat_halfeye(alpha = 0.7, .width = c(0.89, 0.95)) +
   geom_point(data = df_realm_pts, aes(x = mean_k_cv, y = realm, color = realm),
-             inherit.aes = FALSE,
+             inherit.aes = FALSE, position = position_nudge(y = -0.15), 
              size = 1.5, alpha = 0.7) +
   scale_fill_brewer(palette = "Set3") +
   scale_color_brewer(palette = "Set3") +
